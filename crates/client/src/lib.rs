@@ -3,6 +3,7 @@ use a2a_client::A2AClientFactory;
 use a2a_client::agent_card::AgentCardResolver;
 
 /// The hub flow's output: the writer's draft and the editor's final text.
+#[derive(Debug)]
 pub struct FlowOutput {
     pub draft: String,
     pub final_text: String,
@@ -16,14 +17,14 @@ pub async fn run_flow(
     writer_url: &str,
     editor_url: &str,
     prompt: &str,
-) -> Result<FlowOutput, a2a::A2AError> {
+) -> Result<FlowOutput, A2AError> {
     let draft = send_text(writer_url, prompt).await?;
     let final_text = send_text(editor_url, &draft).await?;
     Ok(FlowOutput { draft, final_text })
 }
 
 /// Send `text` to the agent at `base_url` and return its reply text.
-async fn send_text(base_url: &str, text: &str) -> Result<String, a2a::A2AError> {
+async fn send_text(base_url: &str, text: &str) -> Result<String, A2AError> {
     let card = AgentCardResolver::new(None).resolve(base_url).await?;
     let client = A2AClientFactory::builder()
         .build()
@@ -36,7 +37,7 @@ async fn send_text(base_url: &str, text: &str) -> Result<String, a2a::A2AError> 
         tenant: None,
     };
     let response = client.send_message(&request).await?;
-    response_text(&response).ok_or_else(|| a2a::A2AError::internal("agent returned no text"))
+    response_text(&response).ok_or_else(|| A2AError::internal("agent returned no text"))
 }
 
 /// Extract the agent's reply: the first artifact's parts joined (the shape
@@ -122,5 +123,29 @@ mod tests {
             response_text(&SendMessageResponse::Message(message)),
             Some("hi".to_string())
         );
+
+        // Task whose artifact has no text parts: the status message answers.
+        let task = task_with(
+            Some(vec![Artifact {
+                artifact_id: "response".into(),
+                name: None,
+                description: None,
+                parts: vec![Part::data(serde_json::json!({"note": "not text"}))],
+                metadata: None,
+                extensions: None,
+            }]),
+            Some(Message::new(Role::Agent, vec![Part::text("msg text")])),
+        );
+        assert_eq!(
+            response_text(&SendMessageResponse::Task(task)),
+            Some("msg text".to_string())
+        );
+
+        // A Message response with no text parts: no answer at all.
+        let message = Message::new(
+            Role::Agent,
+            vec![Part::data(serde_json::json!({"note": "not text"}))],
+        );
+        assert_eq!(response_text(&SendMessageResponse::Message(message)), None);
     }
 }
