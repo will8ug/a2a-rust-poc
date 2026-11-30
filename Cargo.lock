@@ -1901,6 +1901,11 @@ dependencies = [
 name = "researcher-agent"
 version = "0.1.0"
 dependencies = [
+ "a2a-lf",
+ "a2a-server-lf",
+ "async-stream",
+ "axum",
+ "futures",
  "reqwest",
  "serde",
  "serde_json",
