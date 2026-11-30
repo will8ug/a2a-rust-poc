@@ -46,6 +46,12 @@ async fn send_text(base_url: &str, text: &str) -> Result<String, A2AError> {
 fn response_text(response: &SendMessageResponse) -> Option<String> {
     match response {
         SendMessageResponse::Task(task) => {
+            // A task that did not complete has no answer for us - its
+            // status message (e.g. a sanitized "Internal error") must
+            // never be rendered as the agent's output.
+            if task.status.state != TaskState::Completed {
+                return None;
+            }
             let text: String = task
                 .artifacts
                 .iter()
@@ -72,12 +78,16 @@ fn response_text(response: &SendMessageResponse) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn task_with(artifacts: Option<Vec<Artifact>>, status_message: Option<Message>) -> Task {
+    fn task_with(
+        state: TaskState,
+        artifacts: Option<Vec<Artifact>>,
+        status_message: Option<Message>,
+    ) -> Task {
         Task {
             id: "t".into(),
             context_id: "c".into(),
             status: TaskStatus {
-                state: TaskState::Completed,
+                state,
                 message: status_message,
                 timestamp: None,
             },
@@ -92,6 +102,7 @@ mod tests {
         // Task with an artifact: the first artifact's parts are the answer
         // (the shape our agents emit).
         let task = task_with(
+            TaskState::Completed,
             Some(vec![Artifact {
                 artifact_id: "response".into(),
                 name: None,
@@ -109,6 +120,7 @@ mod tests {
 
         // Task with no artifacts but a status message: the message is the answer.
         let task = task_with(
+            TaskState::Completed,
             None,
             Some(Message::new(Role::Agent, vec![Part::text("msg text")])),
         );
@@ -126,6 +138,7 @@ mod tests {
 
         // Task whose artifact has no text parts: the status message answers.
         let task = task_with(
+            TaskState::Completed,
             Some(vec![Artifact {
                 artifact_id: "response".into(),
                 name: None,
@@ -147,5 +160,17 @@ mod tests {
             vec![Part::data(serde_json::json!({"note": "not text"}))],
         );
         assert_eq!(response_text(&SendMessageResponse::Message(message)), None);
+
+        // A task that did NOT complete: its status message is not an answer —
+        // a failed task must never be rendered as success.
+        let task = task_with(
+            TaskState::Failed,
+            None,
+            Some(Message::new(
+                Role::Agent,
+                vec![Part::text("Internal error")],
+            )),
+        );
+        assert_eq!(response_text(&SendMessageResponse::Task(task)), None);
     }
 }

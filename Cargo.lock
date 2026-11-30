@@ -421,7 +421,6 @@ dependencies = [
  "a2a-lf",
  "axum",
  "editor-agent",
- "futures",
  "serde_json",
  "tokio",
  "wiremock",

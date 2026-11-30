@@ -112,7 +112,15 @@ pub async fn chat(
         .build()?;
     let response = llm.chat().create(request).await?;
     let choice = response.choices.first().ok_or(LlmError::NoChoices)?;
-    choice.message.content.clone().ok_or(LlmError::NoText)
+    // Whitespace-only content is no answer either - error instead of
+    // surfacing an empty success later with a misleading message.
+    choice
+        .message
+        .content
+        .clone()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+        .ok_or(LlmError::NoText)
 }
 
 #[cfg(test)]
@@ -131,6 +139,10 @@ mod tests {
     }
 
     fn completion_json(content: &str) -> serde_json::Value {
+        completion_with_content(serde_json::json!(content))
+    }
+
+    fn completion_with_content(content: serde_json::Value) -> serde_json::Value {
         serde_json::json!({
             "id": "chatcmpl-test", "object": "chat.completion", "created": 0, "model": "test-model",
             "choices": [{ "index": 0, "message": { "role": "assistant", "content": content }, "finish_reason": "stop" }]
@@ -274,6 +286,31 @@ mod tests {
             .unwrap();
         assert_eq!(out, "Hello from mock");
         server.verify().await;
+    }
+
+    #[tokio::test]
+    async fn chat_errors_on_null_and_blank_content() {
+        for content in [serde_json::Value::Null, serde_json::json!("   ")] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/chat/completions"))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(completion_with_content(content)),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let llm = client_for(&format!("{}/v1", server.uri()), "k");
+            let err = chat(&llm, "test-model", "system prompt", "hi")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, LlmError::NoText),
+                "expected NoText, got {err:?}"
+            );
+            server.verify().await;
+        }
     }
 
     #[tokio::test]

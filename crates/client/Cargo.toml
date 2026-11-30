@@ -7,7 +7,6 @@ edition.workspace = true
 a2a = { workspace = true }
 a2a_client = { workspace = true }
 tokio = { workspace = true }
-futures = { workspace = true }
 
 [dev-dependencies]
 wiremock = { workspace = true }
