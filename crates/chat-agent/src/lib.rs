@@ -1,3 +1,6 @@
+pub mod chat;
+pub mod llm;
+
 use a2a::*;
 use a2a_client::A2AClientFactory;
 use a2a_client::agent_card::AgentCardResolver;
@@ -24,7 +27,8 @@ pub async fn run_flow(
 }
 
 /// Send `text` to the agent at `base_url` and return its reply text.
-async fn send_text(base_url: &str, text: &str) -> Result<String, A2AError> {
+/// `pub(crate)`: this is the A2A hop behind the chat loop's tools.
+pub(crate) async fn send_text(base_url: &str, text: &str) -> Result<String, A2AError> {
     let card = AgentCardResolver::new(None).resolve(base_url).await?;
     let client = A2AClientFactory::builder()
         .build()
