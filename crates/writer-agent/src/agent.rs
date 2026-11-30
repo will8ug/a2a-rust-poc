@@ -55,7 +55,12 @@ impl AgentExecutor for WriterAgent {
                     yield Ok(chunk(&task_id, &context_id, &text));
                     yield Ok(status(&task_id, &context_id, TaskState::Completed, None));
                 }
-                Err(e) => yield Err(A2AError::internal(format!("LLM call failed: {e}"))),
+                Err(e) => {
+                    // The SDK sanitizes executor errors for the wire; keep the
+                    // real reason on the agent's own terminal.
+                    eprintln!("LLM call failed: {e}");
+                    yield Err(A2AError::internal(format!("LLM call failed: {e}")));
+                }
             }
         })
     }

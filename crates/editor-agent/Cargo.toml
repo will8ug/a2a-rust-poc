@@ -7,6 +7,7 @@ edition.workspace = true
 a2a = { workspace = true }
 a2a_server = { workspace = true }
 async-openai = { workspace = true }
+axum = { workspace = true }
 tokio = { workspace = true }
 futures = { workspace = true }
 async-stream = { workspace = true }
