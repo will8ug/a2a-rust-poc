@@ -56,8 +56,9 @@ impl AgentExecutor for WriterAgent {
                     yield Ok(status(&task_id, &context_id, TaskState::Completed, None));
                 }
                 Err(e) => {
-                    // The SDK sanitizes executor errors for the wire; keep the
-                    // real reason on the agent's own terminal.
+                    // Log the failure locally; the wire carries this message
+                    // to the caller too (A2AError's message is copied verbatim
+                    // into the JSON-RPC error).
                     eprintln!("LLM call failed: {e}");
                     yield Err(A2AError::internal(format!("LLM call failed: {e}")));
                 }
