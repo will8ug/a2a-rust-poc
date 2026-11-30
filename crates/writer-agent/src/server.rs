@@ -18,7 +18,7 @@ pub const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8001";
 pub fn agent_card(base_url: &str) -> AgentCard {
     AgentCard {
         name: "Writer".to_string(),
-        description: "Drafts a short written piece from your prompt.".to_string(),
+        description: "Writes a short piece from your prompt.".to_string(),
         version: "0.1.0".to_string(),
         provider: None,
         capabilities: AgentCapabilities {
@@ -30,7 +30,7 @@ pub fn agent_card(base_url: &str) -> AgentCard {
         skills: vec![AgentSkill {
             id: "write".to_string(),
             name: "Write".to_string(),
-            description: "Drafts the short piece asked for by the message.".to_string(),
+            description: "Writes the short piece asked for by the message.".to_string(),
             tags: vec!["writing".to_string()],
             examples: Some(vec!["A haiku about the sea.".to_string()]),
             input_modes: None,
@@ -94,7 +94,7 @@ mod tests {
         // Pin the fields the editor mirror's substitution table swaps.
         assert_eq!(
             card.description,
-            "Drafts a short written piece from your prompt."
+            "Writes a short piece from your prompt."
         );
         assert_eq!(card.skills.len(), 1);
         let skill = &card.skills[0];
@@ -102,7 +102,7 @@ mod tests {
         assert_eq!(skill.name, "Write");
         assert_eq!(
             skill.description,
-            "Drafts the short piece asked for by the message."
+            "Writes the short piece asked for by the message."
         );
         assert_eq!(skill.tags, vec!["writing".to_string()]);
         assert_eq!(
