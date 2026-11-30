@@ -101,13 +101,13 @@ The human partner's simplification drives the shape: the writer keeps exactly on
 - The two recommended prompts (pinned):
   - **Writer:** `Write a 50-word bedtime story about a sleepy dragon.`
   - **Researcher:** `What's new with the A2A protocol? Search the web and summarize.`
-- Tool behavior note (from the v1 README, adapted): the chat model may answer plain questions directly; the system prompt tells it to prefer `write`/`research` for drafting and web-search requests; error paths (agent down, Tavily failing) travel to the terminal with non-zero exit; retry latency note carries over.
+- Style: match the partner's simplified README shape exactly (Prerequisites / Configure / Run / Optional overrides / Test, short lines, no behavior-note paragraphs). One added line under Configure: routing requires a function-calling-capable backend. The tool-call stderr trace is mentioned once, next to the example commands.
 
 ## Builder-check resolutions (2026-11-30)
 
 An independent builder check raised eight questions; none required the human partner - resolved as follows (mine unless noted):
 
-1. **Tool-capable backends.** Routing depends on the provider implementing OpenAI `tools`. The build stays provider-agnostic; the README gains one honest note: routing requires a tool-calling-capable backend (recent OpenAI/OpenRouter models; vLLM needs `--enable-auto-tool-choice`; some Ollama models drop `tools`). Which backend the partner runs live is their call and changes nothing built.
+1. **Tool-capable backends.** Routing depends on the provider implementing OpenAI `tools`. The build stays provider-agnostic. The README stays as simple as the partner's current version (their explicit call): no per-provider guidance, just one line noting that the chat agent's routing requires a backend/model with OpenAI function-calling support. Which backend the partner runs live is their call and changes nothing built.
 2. **Acceptance bar - unchanged from v1.** Hermetic suite = automated gate; the real three-terminal run at the partner's desk = acceptance. The README points to Tavily's free key signup; `max_results: 5` is well inside the API's defaults (verified).
 3. **Tavily 200 with empty `results`** (normal for obscure queries): `search` returns `Ok("No results found for '<query>'.")` - the tool succeeds with an honest answer the chat model can relay, never a confusing hard failure. Pinned by a test.
 4. **Downstream failures feed back to the model** (my call; v1's abort rule is superseded): a failed tool execution - writer down, Tavily 5xx, non-Completed task, unparsable arguments, unknown tool - becomes a tool-result error string the model sees and can recover from. Only a chat-LLM transport failure or `MaxRounds` aborts with exit 1. A downstream-failure test case pins it.
