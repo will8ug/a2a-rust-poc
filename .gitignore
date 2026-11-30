@@ -1,0 +1,65 @@
+## File system
+.DS_Store
+desktop.ini
+/.agents/
+
+## Editor
+*.swp
+*.swo
+Session.vim
+.cproject
+.idea/
+*.iml
+.vscode/
+.project
+.favorites.json
+.settings/
+.vs/
+*.code-workspace
+.zed/
+.sisyphus/
+.superpowers/
+.worktrees/
+
+## Configuration
+.cargo
+config.toml
+config.mk
+config.stamp
+no_llvm_build
+
+## Build
+/dl/
+/doc/
+/inst/
+/llvm/
+/mingw-build/
+build/
+/target/
+/artifacts/
+!/compiler/rustc_mir_build/src/build/
+/build-rust-analyzer/
+dist/
+
+default_*.profraw
+badges/
+
+## Temporary files
+*~
+\#*
+\#*\#
+.#*
+
+## Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+## Node
+node_modules/
+package-lock.json
+package.json
+!npm/**/package.json
+
+## Rustdoc GUI tests
+tests/rustdoc-gui/src/**.lock
