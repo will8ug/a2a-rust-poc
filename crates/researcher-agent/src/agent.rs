@@ -212,7 +212,9 @@ mod tests {
                 assert_eq!(u.artifact.artifact_id, "response");
                 assert_eq!(
                     u.artifact.parts[0].as_text(),
-                    Some("A2A Protocol News — https://a2a.example/news\nThe latest on the A2A protocol.")
+                    Some(
+                        "A2A Protocol News — https://a2a.example/news\nThe latest on the A2A protocol."
+                    )
                 );
                 assert_eq!(u.append, Some(false));
                 assert_eq!(u.last_chunk, Some(true));
