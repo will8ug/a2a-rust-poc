@@ -69,6 +69,8 @@ mod tests {
     #[test]
     fn agent_card_points_interfaces_at_base_and_disables_streaming() {
         let card = agent_card("http://127.0.0.1:8002");
+        // Pin the port row of the writer/editor substitution table.
+        assert_eq!(DEFAULT_BIND_ADDR, "127.0.0.1:8002");
         assert_eq!(card.name, "Editor");
         assert_eq!(card.version, "0.1.0");
         assert_eq!(card.capabilities.streaming, Some(false));
