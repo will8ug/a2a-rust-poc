@@ -5,27 +5,6 @@ use a2a::*;
 use a2a_client::A2AClientFactory;
 use a2a_client::agent_card::AgentCardResolver;
 
-/// The hub flow's output: the writer's draft and the editor's final text.
-#[derive(Debug)]
-pub struct FlowOutput {
-    pub draft: String,
-    pub final_text: String,
-}
-
-/// The hub flow: the writer drafts from `prompt`, the editor improves the
-/// draft, and both texts come back. Each hop is a real A2A round trip —
-/// resolve the agent's card, send one non-streaming message, extract the
-/// reply.
-pub async fn run_flow(
-    writer_url: &str,
-    editor_url: &str,
-    prompt: &str,
-) -> Result<FlowOutput, A2AError> {
-    let draft = send_text(writer_url, prompt).await?;
-    let final_text = send_text(editor_url, &draft).await?;
-    Ok(FlowOutput { draft, final_text })
-}
-
 /// Send `text` to the agent at `base_url` and return its reply text.
 /// `pub(crate)`: this is the A2A hop behind the chat loop's tools.
 pub(crate) async fn send_text(base_url: &str, text: &str) -> Result<String, A2AError> {

@@ -14,5 +14,4 @@ tokio = { workspace = true }
 wiremock = { workspace = true }
 axum = { workspace = true }
 writer-agent = { path = "../writer-agent" }
-editor-agent = { path = "../editor-agent" }
 researcher-agent = { path = "../researcher-agent" }
