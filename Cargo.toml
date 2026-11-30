@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/client", "crates/editor-agent", "crates/writer-agent"]
+members = ["crates/chat-agent", "crates/editor-agent", "crates/writer-agent"]
 
 [workspace.package]
 edition = "2024"

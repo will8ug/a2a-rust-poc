@@ -12,7 +12,7 @@ use writer_agent::agent::{WRITER_SYSTEM_PROMPT, WriterAgent};
 use writer_agent::llm::client_for as writer_client_for;
 use writer_agent::{agent_card as writer_card, router as writer_router};
 
-use client::run_flow;
+use chat_agent::run_flow;
 
 fn completion_json(content: &str) -> serde_json::Value {
     serde_json::json!({

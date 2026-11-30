@@ -400,6 +400,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-agent"
+version = "0.1.0"
+dependencies = [
+ "a2a-client-lf",
+ "a2a-lf",
+ "axum",
+ "editor-agent",
+ "serde_json",
+ "tokio",
+ "wiremock",
+ "writer-agent",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -411,20 +425,6 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "windows-link",
-]
-
-[[package]]
-name = "client"
-version = "0.1.0"
-dependencies = [
- "a2a-client-lf",
- "a2a-lf",
- "axum",
- "editor-agent",
- "serde_json",
- "tokio",
- "wiremock",
- "writer-agent",
 ]
 
 [[package]]

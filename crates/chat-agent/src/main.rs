@@ -32,7 +32,7 @@ fn parse_prompt(args: &[String]) -> PromptArg {
 }
 
 /// The CLI's output: the writer's draft, then the editor's final text.
-fn format_flow(out: &client::FlowOutput) -> String {
+fn format_flow(out: &chat_agent::FlowOutput) -> String {
     format!(
         "=== Draft (Writer) ===\n{}\n\n=== Final (Editor) ===\n{}\n",
         out.draft, out.final_text
@@ -75,7 +75,7 @@ async fn main() {
     }
 }
 
-use client::run_flow;
+use chat_agent::run_flow;
 
 #[cfg(test)]
 mod tests {
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn format_flow_labels_blocks_in_order() {
-        let out = client::FlowOutput {
+        let out = chat_agent::FlowOutput {
             draft: "D".to_string(),
             final_text: "F".to_string(),
         };
