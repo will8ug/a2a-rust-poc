@@ -4,7 +4,7 @@ use chat_agent::chat::answer;
 use chat_agent::llm::{LlmConfig, client_for};
 
 /// Usage text, shared by the no-args, extra-args, and --help paths.
-const USAGE: &str = "usage: client <prompt>";
+const USAGE: &str = "usage: chat-agent <prompt>";
 
 /// Where the client finds each agent: `WRITER_AGENT_URL` / `RESEARCHER_AGENT_URL`
 /// override the defaults the two agents listen on.

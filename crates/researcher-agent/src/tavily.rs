@@ -29,9 +29,14 @@ impl TavilyConfig {
     /// Build a config via a lookup closure (`main` passes `std::env::var`);
     /// tests pass a map-backed closure so no environment is ever mutated.
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
-        let api_key = lookup("TAVILY_API_KEY").ok_or_else(|| {
-            "TAVILY_API_KEY is required (get a free key at https://app.tavily.com)".to_string()
-        })?;
+        // Trim like the LLM key: whitespace-padded keys (common from .env
+        // files) would otherwise travel in the bearer header and surface
+        // as an opaque Tavily 401.
+        let api_key = lookup("TAVILY_API_KEY")
+            .map(|key| key.trim().to_string())
+            .ok_or_else(|| {
+                "TAVILY_API_KEY is required (get a free key at https://app.tavily.com)".to_string()
+            })?;
         Ok(TavilyConfig {
             base_url: DEFAULT_TAVILY_BASE_URL.to_string(),
             api_key,
@@ -184,6 +189,16 @@ mod tests {
         let cfg = TavilyConfig::from_lookup(lookup(&[("TAVILY_API_KEY", "test-key")])).unwrap();
         assert_eq!(cfg.api_key, "test-key");
         assert_eq!(cfg.base_url, DEFAULT_TAVILY_BASE_URL);
+    }
+
+    #[test]
+    fn from_lookup_trims_api_key_whitespace() {
+        // A key with surrounding whitespace (common from .env files) is
+        // trimmed before storing, like the LLM key — the pad would otherwise
+        // travel in the bearer header and come back as an opaque Tavily 401.
+        let cfg = TavilyConfig::from_lookup(lookup(&[("TAVILY_API_KEY", "  test-key \n")]))
+            .expect("padded key should still configure");
+        assert_eq!(cfg.api_key, "test-key");
     }
 
     #[tokio::test]

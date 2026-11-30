@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn agent_card_points_interfaces_at_base_and_disables_streaming() {
         let card = agent_card("http://127.0.0.1:8001");
-        // Pin the port row of the writer/editor substitution table.
+        // Pin the port row on both agents' cards.
         assert_eq!(DEFAULT_BIND_ADDR, "127.0.0.1:8001");
         assert_eq!(card.name, "Writer");
         assert_eq!(card.version, "0.1.0");
@@ -91,11 +91,8 @@ mod tests {
             card.supported_interfaces[1].protocol_binding,
             TRANSPORT_PROTOCOL_HTTP_JSON
         );
-        // Pin the fields the editor mirror's substitution table swaps.
-        assert_eq!(
-            card.description,
-            "Writes a short piece from your prompt."
-        );
+        // Pin the card's identity copy.
+        assert_eq!(card.description, "Writes a short piece from your prompt.");
         assert_eq!(card.skills.len(), 1);
         let skill = &card.skills[0];
         assert_eq!(skill.id, "write");
