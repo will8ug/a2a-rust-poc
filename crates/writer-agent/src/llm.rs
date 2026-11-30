@@ -1,19 +1,32 @@
 use async_openai::{
+    Client,
     config::OpenAIConfig,
     error::OpenAIError,
-    types::chat::{ChatCompletionRequestSystemMessage, ChatCompletionRequestUserMessage, CreateChatCompletionRequestArgs},
-    Client,
+    types::chat::{
+        ChatCompletionRequestSystemMessage, ChatCompletionRequestUserMessage,
+        CreateChatCompletionRequestArgs,
+    },
 };
 
 /// Runtime LLM configuration, wired from the three provider-neutral `LLM_*`
 /// env vars. Nothing here reads `OPENAI_*` — the `LLM_*` vars are the single
 /// source of truth so the same build runs against OpenAI, OpenRouter, vLLM,
 /// or Ollama unchanged.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct LlmConfig {
     pub base_url: String,
     pub api_key: String,
     pub model: String,
+}
+
+impl std::fmt::Debug for LlmConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LlmConfig")
+            .field("base_url", &self.base_url)
+            .field("api_key", &"[redacted]")
+            .field("model", &self.model)
+            .finish()
+    }
 }
 
 impl LlmConfig {
@@ -24,13 +37,16 @@ impl LlmConfig {
             "LLM_BASE_URL is required (OpenAI-compatible base URL including the /v1 prefix, e.g. https://api.openai.com/v1)"
                 .to_string()
         })?;
-        let model = lookup("LLM_MODEL")
-            .ok_or_else(|| "LLM_MODEL is required".to_string())?;
+        let model = lookup("LLM_MODEL").ok_or_else(|| "LLM_MODEL is required".to_string())?;
         let api_key = lookup("LLM_API_KEY").unwrap_or_else(|| {
             eprintln!("warning: LLM_API_KEY not set; using \"dummy\" (fine for local providers)");
             "dummy".to_string()
         });
-        Ok(LlmConfig { base_url, api_key, model })
+        Ok(LlmConfig {
+            base_url,
+            api_key,
+            model,
+        })
     }
 }
 
@@ -41,7 +57,12 @@ pub fn client_for(base_url: &str, api_key: &str) -> Client<OpenAIConfig> {
     Client::with_config(
         OpenAIConfig::new()
             .with_api_base(base_url.trim_end_matches('/'))
-            .with_api_key(api_key),
+            .with_api_key(api_key.trim())
+            // `OpenAIConfig::new()` seeds org/project from ambient
+            // OPENAI_ORG_ID / OPENAI_PROJECT_ID; blank them so nothing
+            // ambient leaks into requests (headers() skips empty values).
+            .with_org_id(String::new())
+            .with_project_id(String::new()),
     )
 }
 
@@ -72,6 +93,10 @@ impl std::fmt::Display for LlmError {
 impl std::error::Error for LlmError {}
 
 /// One chat completion: system + user prompt in, the first choice's text out.
+///
+/// async-openai's default executor transparently retries 429/5xx/connect
+/// errors up to 3 additional times, so one `chat` call is one *logical*
+/// completion, not necessarily one HTTP request.
 pub async fn chat(
     llm: &Client<OpenAIConfig>,
     model: &str,
@@ -122,9 +147,12 @@ mod tests {
     #[test]
     fn from_lookup_requires_base_url_and_model() {
         // Missing base URL: error names the variable.
-        let err =
-            LlmConfig::from_lookup(lookup(&[("LLM_API_KEY", "k"), ("LLM_MODEL", "m")])).unwrap_err();
-        assert!(err.contains("LLM_BASE_URL"), "error should name LLM_BASE_URL: {err}");
+        let err = LlmConfig::from_lookup(lookup(&[("LLM_API_KEY", "k"), ("LLM_MODEL", "m")]))
+            .unwrap_err();
+        assert!(
+            err.contains("LLM_BASE_URL"),
+            "error should name LLM_BASE_URL: {err}"
+        );
 
         // Missing model: error names the variable.
         let err = LlmConfig::from_lookup(lookup(&[
@@ -132,12 +160,17 @@ mod tests {
             ("LLM_API_KEY", "k"),
         ]))
         .unwrap_err();
-        assert!(err.contains("LLM_MODEL"), "error should name LLM_MODEL: {err}");
+        assert!(
+            err.contains("LLM_MODEL"),
+            "error should name LLM_MODEL: {err}"
+        );
 
         // Missing key: falls back to "dummy".
-        let cfg =
-            LlmConfig::from_lookup(lookup(&[("LLM_BASE_URL", "http://x/v1"), ("LLM_MODEL", "m")]))
-                .unwrap();
+        let cfg = LlmConfig::from_lookup(lookup(&[
+            ("LLM_BASE_URL", "http://x/v1"),
+            ("LLM_MODEL", "m"),
+        ]))
+        .unwrap();
         assert_eq!(cfg.api_key, "dummy");
 
         // All set: values round-trip.
@@ -157,14 +190,26 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .and(body_partial_json(serde_json::json!({"model": "test-model"})))
-            .respond_with(ResponseTemplate::new(200).set_body_json(completion_json("Hello from mock")))
-        .expect(1)
-        .mount(&server)
-        .await;
+            // Spec: assert the request carried the configured model AND the
+            // expected system/user messages (the wire format `chat` builds).
+            .and(body_partial_json(serde_json::json!({
+                "model": "test-model",
+                "messages": [
+                    { "role": "system", "content": "system prompt" },
+                    { "role": "user", "content": "hi" }
+                ]
+            })))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(completion_json("Hello from mock")),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
 
         let llm = client_for(&format!("{}/v1", server.uri()), "k");
-        let out = chat(&llm, "test-model", "system prompt", "hi").await.unwrap();
+        let out = chat(&llm, "test-model", "system prompt", "hi")
+            .await
+            .unwrap();
         assert_eq!(out, "Hello from mock");
         server.verify().await;
     }
@@ -174,14 +219,59 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(completion_json("Hello from mock")))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(completion_json("Hello from mock")),
+            )
             .expect(1)
             .mount(&server)
             .await;
 
         // Trailing slash in the base URL must not produce `//chat/completions`.
         let llm = client_for(&format!("{}/v1/", server.uri()), "k");
-        let out = chat(&llm, "test-model", "system prompt", "hi").await.unwrap();
+        let out = chat(&llm, "test-model", "system prompt", "hi")
+            .await
+            .unwrap();
+        assert_eq!(out, "Hello from mock");
+        server.verify().await;
+    }
+
+    #[test]
+    fn llm_debug_redacts_api_key() {
+        let cfg = LlmConfig::from_lookup(lookup(&[
+            ("LLM_BASE_URL", "http://x/v1"),
+            ("LLM_API_KEY", "sk-super-secret"),
+            ("LLM_MODEL", "m"),
+        ]))
+        .unwrap();
+        let debug = format!("{cfg:?}");
+        assert!(
+            !debug.contains("sk-super-secret"),
+            "Debug must not leak the key: {debug}"
+        );
+        assert!(
+            debug.contains("[redacted]"),
+            "Debug should mark the key redacted: {debug}"
+        );
+    }
+
+    #[tokio::test]
+    async fn client_for_trims_api_key_whitespace() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(completion_json("Hello from mock")),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        // A key with trailing whitespace (common from .env files) must be
+        // trimmed, not turned into a per-request header-parse panic.
+        let llm = client_for(&format!("{}/v1", server.uri()), "k \n");
+        let out = chat(&llm, "test-model", "system prompt", "hi")
+            .await
+            .unwrap();
         assert_eq!(out, "Hello from mock");
         server.verify().await;
     }
@@ -199,8 +289,13 @@ mod tests {
             .await;
 
         let llm = client_for(&format!("{}/v1", server.uri()), "k");
-        let err = chat(&llm, "test-model", "system prompt", "hi").await.unwrap_err();
-        assert!(matches!(err, LlmError::OpenAi(_)), "expected OpenAi error, got {err:?}");
+        let err = chat(&llm, "test-model", "system prompt", "hi")
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, LlmError::OpenAi(_)),
+            "expected OpenAi error, got {err:?}"
+        );
         server.verify().await;
     }
 
@@ -215,8 +310,13 @@ mod tests {
             .await;
 
         let llm = client_for(&format!("{}/v1", server.uri()), "k");
-        let err = chat(&llm, "test-model", "system prompt", "hi").await.unwrap_err();
-        assert!(matches!(err, LlmError::NoChoices), "expected NoChoices, got {err:?}");
+        let err = chat(&llm, "test-model", "system prompt", "hi")
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, LlmError::NoChoices),
+            "expected NoChoices, got {err:?}"
+        );
         server.verify().await;
     }
 }
