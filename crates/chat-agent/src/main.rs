@@ -42,6 +42,8 @@ fn format_chat(answer: &str) -> String {
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok();
+    
     let args: Vec<String> = std::env::args().skip(1).collect();
     let prompt = match parse_prompt(&args) {
         PromptArg::Help => {

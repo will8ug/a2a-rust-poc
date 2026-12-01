@@ -18,3 +18,4 @@ serde_json = "1"
 wiremock = "0.6"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
+dotenvy = "0.15.7"

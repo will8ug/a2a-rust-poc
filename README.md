@@ -35,6 +35,8 @@ LLM_API_KEY=sk-... \
 LLM_MODEL=gpt-4o-mini \
 cargo run -p chat-agent -- "Write a 50-word bedtime story about a sleepy dragon."
 
+# cargo run -p chat-agent -- "Write a haiku about the sea"
+
 # or route to the researcher instead:
 LLM_BASE_URL=https://api.openai.com/v1 \
 LLM_API_KEY=sk-... \

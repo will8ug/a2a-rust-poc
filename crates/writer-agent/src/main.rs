@@ -6,6 +6,8 @@ use writer_agent::{
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok();
+
     // The three `LLM_*` vars are the only required runtime input; nothing
     // here reads `OPENAI_*`.
     let cfg = match LlmConfig::from_lookup(|k| std::env::var(k).ok()) {

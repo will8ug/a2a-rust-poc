@@ -6,6 +6,8 @@ use researcher_agent::{
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok();
+
     // `TAVILY_API_KEY` is the only required runtime input; nothing here reads
     // `LLM_*`.
     let config = match TavilyConfig::from_lookup(|k| std::env::var(k).ok()) {
